@@ -9,7 +9,7 @@ interface QuantityStepperProps {
 }
 
 const SIZE_CLASSES = {
-  sm: { button: 'h-7 w-7', icon: 'h-3.5 w-3.5', count: 'min-w-6 text-xs' },
+  sm: { button: 'h-9 w-9 sm:h-7 sm:w-7', icon: 'h-3.5 w-3.5', count: 'min-w-6 text-xs' },
   md: { button: 'h-9 w-9', icon: 'h-4 w-4', count: 'min-w-8 text-sm' },
 } as const;
 

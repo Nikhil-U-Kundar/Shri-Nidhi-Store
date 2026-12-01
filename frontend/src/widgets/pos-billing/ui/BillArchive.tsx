@@ -39,7 +39,7 @@ export function BillArchive() {
       </div>
 
       <div className="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm">
-        <table className="w-full min-w-[720px] text-left text-xs">
+        <table className="stack-table w-full min-w-[720px] text-left text-xs">
           <thead className="border-b border-stone-200 bg-stone-50 text-[10px] text-stone-500 uppercase">
             <tr>
               <th scope="col" className="p-3.5">Bill Number</th>
@@ -55,16 +55,16 @@ export function BillArchive() {
             {visible.map((b) => (
               <tr key={b.id} className="transition hover:bg-stone-50/80">
                 <td className="p-3.5 font-bold text-stone-900">{b.billNumber}</td>
-                <td className="p-3.5 text-stone-500">
+                <td data-label="Date & time" className="p-3.5 text-stone-500">
                   {b.date} <span className="block text-[10px] text-stone-400">{b.time}</span>
                 </td>
-                <td className="p-3.5 font-semibold text-stone-900">
+                <td data-label="Customer" className="p-3.5 font-semibold text-stone-900">
                   {b.customerName}
                   <span className="block text-[10px] font-normal text-stone-500">{b.customerPhone}</span>
                 </td>
-                <td className="max-w-[220px] truncate p-3.5 text-stone-600">{b.items.map((i) => `${i.name} (x${i.qty})`).join(', ')}</td>
-                <td className="p-3.5 font-black text-stone-900 tabular-nums">₹{b.total}</td>
-                <td className="p-3.5">
+                <td data-label="Items" className="max-w-[220px] truncate p-3.5 text-stone-600">{b.items.map((i) => `${i.name} (x${i.qty})`).join(', ')}</td>
+                <td data-label="Amount" className="p-3.5 font-black text-stone-900 tabular-nums">₹{b.total}</td>
+                <td data-label="Payment" className="p-3.5">
                   <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">{b.paymentMethod}</span>
                 </td>
                 <td className="p-3.5 text-right whitespace-nowrap">

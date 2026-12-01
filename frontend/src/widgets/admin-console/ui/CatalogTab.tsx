@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { ACCEPTED_IMAGE_TYPES, useCatalog } from '@/entities/product';
-import { LOW_STOCK_THRESHOLD } from '@/shared/config/store';
+import { LOW_STOCK_THRESHOLD } from '@/shared/config';
 import { AddProductDialog, useProductActions } from '@/features/product-admin';
 
 export function CatalogTab() {
@@ -39,7 +39,7 @@ export function CatalogTab() {
       </div>
 
       <div className="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm">
-        <table className="w-full min-w-[600px] text-left text-xs">
+        <table className="stack-table w-full min-w-[600px] text-left text-xs">
           <thead className="border-b border-stone-200 bg-stone-50 text-[10px] text-stone-500 uppercase">
             <tr>
               <th scope="col" className="p-3.5">Product</th>
@@ -61,13 +61,13 @@ export function CatalogTab() {
                     </div>
                   </div>
                 </td>
-                <td className="p-3.5 text-stone-600">{prod.category}</td>
-                <td className="p-3.5 font-bold text-stone-900 tabular-nums">
+                <td data-label="Category" className="p-3.5 text-stone-600">{prod.category}</td>
+                <td data-label="Price / MRP" className="p-3.5 font-bold text-stone-900 tabular-nums">
                   ₹{prod.discountPrice}{' '}
                   <span className="text-[11px] font-normal text-stone-400 line-through">₹{prod.price}</span>{' '}
                   <span className="text-[10px] text-emerald-700">({prod.discount}% off)</span>
                 </td>
-                <td className="p-3.5">
+                <td data-label="Stock" className="p-3.5">
                   <span
                     className={`rounded px-2 py-0.5 text-[10px] font-black ${
                       prod.stock <= LOW_STOCK_THRESHOLD ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-800'

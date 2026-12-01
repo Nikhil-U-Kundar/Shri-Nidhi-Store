@@ -2,7 +2,7 @@ import { ArrowRight, ShoppingBag, Trash2, X, Zap } from 'lucide-react';
 import { useCart } from '@/entities/cart';
 import { useCartActions } from '@/features/cart-actions';
 import { QuantityStepper } from '@/shared/ui/QuantityStepper';
-import { DELIVERY } from '@/shared/config/store';
+import { DELIVERY } from '@/shared/config';
 import { useNavigation } from '@/shared/lib/navigation';
 
 export function CartDrawer() {
@@ -100,7 +100,7 @@ export function CartDrawer() {
             items.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center gap-3 rounded-2xl border border-stone-200/80 bg-stone-50/80 p-3 transition hover:border-emerald-300"
+                className="flex items-center gap-2.5 rounded-2xl border border-stone-200/80 bg-stone-50/80 p-2.5 sm:gap-3 sm:p-3 transition hover:border-emerald-300"
               >
                 <img
                   src={item.image}
@@ -109,7 +109,7 @@ export function CartDrawer() {
                 />
 
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-xs font-bold text-stone-900">{item.name}</h3>
+                  <h3 className="line-clamp-2 text-[13px] leading-tight font-bold text-stone-900">{item.name}</h3>
                   <span className="block text-[11px] text-stone-500">{item.unit} · {item.brand}</span>
                   <div className="mt-1 flex items-baseline gap-1.5">
                     <span className="text-xs font-black text-stone-900 tabular-nums">₹{item.discountPrice * item.qty}</span>
@@ -117,7 +117,7 @@ export function CartDrawer() {
                   </div>
                 </div>
 
-                <div className="w-24 shrink-0">
+                <div className="w-28 shrink-0 sm:w-24">
                   <QuantityStepper
                     quantity={item.qty}
                     itemName={item.name}
@@ -131,7 +131,7 @@ export function CartDrawer() {
         </div>
 
         {hasItems && (
-          <footer className="space-y-3 border-t border-stone-200 bg-stone-50 p-4">
+          <footer className="space-y-3 border-t border-stone-200 bg-stone-50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <dl className="space-y-1.5 text-xs text-stone-600">
               <div className="flex justify-between">
                 <dt>Items Subtotal</dt>

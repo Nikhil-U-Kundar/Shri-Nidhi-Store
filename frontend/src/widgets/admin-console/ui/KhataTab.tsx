@@ -270,7 +270,7 @@ export function KhataTab() {
                 )}
                 {passbook && passbook.entries.length > 0 && (
                   <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
-                    <table className="w-full min-w-[560px] text-left text-xs">
+                    <table className="stack-table w-full min-w-[560px] text-left text-xs">
                       <thead className="bg-stone-50 text-[10px] tracking-wider text-stone-500 uppercase">
                         <tr>
                           <th scope="col" className="p-3">Date</th>
@@ -284,7 +284,7 @@ export function KhataTab() {
                         {passbook.entries.map((e) => (
                           <tr key={e.id}>
                             <td className="p-3 whitespace-nowrap tabular-nums text-stone-600">{formatDate(e.date)}</td>
-                            <td className="p-3">
+                            <td data-label="Type" className="p-3">
                               <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${e.type === 'payment' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
                                 {e.type === 'payment' ? 'Payment' : 'Khata'}
                               </span>
@@ -293,10 +293,10 @@ export function KhataTab() {
                               <p className="font-bold text-stone-900">{e.description}</p>
                               {e.title && <p className="text-[11px] text-stone-500">{e.title}</p>}
                             </td>
-                            <td className={`p-3 text-right font-black whitespace-nowrap tabular-nums ${e.type === 'payment' ? 'text-emerald-700' : 'text-stone-900'}`}>
+                            <td data-label="Amount" className={`p-3 text-right font-black whitespace-nowrap tabular-nums ${e.type === 'payment' ? 'text-emerald-700' : 'text-stone-900'}`}>
                               {e.type === 'payment' ? '−' : '+'} {formatINR(e.amount)}
                             </td>
-                            <td className="p-3 text-right font-bold whitespace-nowrap tabular-nums text-stone-700">{formatINR(e.balanceAfter)}</td>
+                            <td data-label="Balance" className="p-3 text-right font-bold whitespace-nowrap tabular-nums text-stone-700">{formatINR(e.balanceAfter)}</td>
                           </tr>
                         ))}
                       </tbody>

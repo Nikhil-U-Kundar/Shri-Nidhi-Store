@@ -1,6 +1,6 @@
 import { Lock, LogOut, MapPin, Package, User, Wallet } from 'lucide-react';
 import { useOrders } from '@/entities/order';
-import { useAuth } from '@/features/auth';
+import { useAuth } from '@/entities/user';
 import { useNavigation, type AccountSubTab } from '@/shared/lib/navigation';
 import { AddressesSection } from './AddressesSection';
 import { KhataSection } from './KhataSection';
@@ -64,7 +64,7 @@ export function AccountPanel() {
             </div>
           </div>
 
-          <nav aria-label="Account sections" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 md:flex-col md:overflow-visible">
+          <nav aria-label="Account sections" className="grid grid-cols-2 gap-1 md:flex md:flex-col">
             {links.map(({ id, label, icon: Icon, badge, tone }) => {
               const isActive = accountSubTab === id;
               return (
@@ -73,7 +73,7 @@ export function AccountPanel() {
                   type="button"
                   onClick={() => setAccountSubTab(id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold whitespace-nowrap transition md:w-full md:shrink ${
+                  className={`flex min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-xl px-2.5 py-2.5 text-left text-xs font-semibold transition md:w-full md:gap-2.5 md:px-3 md:whitespace-nowrap ${
                     isActive
                       ? tone === 'khata'
                         ? 'bg-emerald-50 font-bold text-emerald-900'

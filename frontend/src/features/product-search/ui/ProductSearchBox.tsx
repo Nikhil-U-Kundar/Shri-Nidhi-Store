@@ -39,7 +39,7 @@ export function ProductSearchBox() {
         <input
           type="search"
           aria-label="Search products"
-          placeholder="Search Atta, Fortune Oil, Tata Salt, Dals, Spices..."
+          placeholder="Search atta, oil, dal, spices..."
           value={searchQuery}
           onFocus={() => setIsOpen(true)}
           onChange={(e) => {

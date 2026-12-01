@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 import { Modal } from '@/shared/ui/Modal';
-import { useAuth } from '../model/AuthProvider';
+import { useAuth } from '@/entities/user';
 
 type Mode = 'signin' | 'signup';
 
@@ -70,6 +70,7 @@ export function LoginModal() {
                 <label htmlFor="login-name" className="mb-1 block font-semibold text-stone-700">Your name</label>
                 <input
                   id="login-name"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -82,6 +83,8 @@ export function LoginModal() {
                 <input
                   id="login-phone"
                   type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   required

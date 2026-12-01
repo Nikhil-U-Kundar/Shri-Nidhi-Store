@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Clock, Menu, MapPin, ShoppingBag, ShoppingBasket, Sparkles, Wallet, X } from 'lucide-react';
 import { useCart } from '@/entities/cart';
 import { ALL_PRODUCTS, useCatalog } from '@/entities/product';
-import { useAuth } from '@/features/auth';
+import { useAuth } from '@/entities/user';
 import { ProductSearchBox } from '@/features/product-search';
-import { DELIVERY, STORE } from '@/shared/config/store';
+import { DELIVERY, STORE } from '@/shared/config';
 import { useNavigation } from '@/shared/lib/navigation';
 import { MobileMenu } from './MobileMenu';
 import { UserMenu } from './UserMenu';
@@ -27,7 +27,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-stone-200 bg-white shadow-sm">
-      <div className="border-b border-emerald-900 bg-emerald-950 px-4 py-1.5 text-[11px] font-medium text-emerald-100 sm:text-xs">
+      <div className="hidden border-b border-emerald-900 bg-emerald-950 sm:block px-4 py-1.5 text-[11px] font-medium text-emerald-100 sm:text-xs">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="hidden items-center gap-2 lg:flex">
             <Clock className="h-3.5 w-3.5 text-emerald-400" />
@@ -61,7 +61,7 @@ export function SiteHeader() {
               aria-expanded={isMenuOpen}
               aria-controls="mobile-menu"
               aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-stone-200 text-stone-700 transition hover:bg-stone-100 md:hidden"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-stone-200 text-stone-700 transition hover:bg-stone-100 md:hidden"
             >
               {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -77,7 +77,7 @@ export function SiteHeader() {
                 <span className="flex items-center gap-1 text-sm font-black tracking-tight text-stone-900 sm:text-xl">
                   SRI NIDHI <span className="text-emerald-700">STORE</span>
                 </span>
-                <span className="block truncate text-[10px] font-semibold tracking-wider text-stone-500 uppercase sm:block">
+                <span className="hidden truncate text-[10px] font-semibold tracking-wider text-stone-500 uppercase sm:block">
                   General Store · Best Mandi Prices
                 </span>
               </span>
@@ -127,7 +127,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-2.5 py-2 text-xs font-bold text-white shadow-md shadow-emerald-700/20 transition hover:bg-emerald-800 active:scale-95 sm:gap-2 sm:px-3.5 sm:py-2.5 sm:text-sm"
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-700/20 transition hover:bg-emerald-800 active:scale-95 sm:gap-2 sm:px-3.5 sm:py-2.5 sm:text-sm"
               aria-label={`Cart with ${totals.count} items`}
             >
               <ShoppingBag className="h-4 w-4" />

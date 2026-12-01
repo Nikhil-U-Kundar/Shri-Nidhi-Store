@@ -21,7 +21,7 @@ export function ToastContainer() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-3 bottom-3 z-[60] space-y-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-full sm:max-w-sm"
+      className="pointer-events-none fixed inset-x-3 top-3 z-[60] space-y-2 sm:inset-x-auto sm:top-auto sm:bottom-5 sm:right-5 sm:w-full sm:max-w-sm"
     >
       {toasts.map((toast) => (
         <div
