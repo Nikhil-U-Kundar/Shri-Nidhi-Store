@@ -6,57 +6,60 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('pg', async () => ({ default: await import('./fakeDb.js') }));
 
 import { db } from './fakeDb.js';
-import * as store from '../src/db/store.js';
-import * as schedule from '../src/services/schedule.js';
-import { requireAdmin } from '../src/config/passport.js';
-import authRoutes from '../src/routes/auth.js';
+import * as pool from '../src/db/pool.js';
+import * as ledger from '../src/modules/ledger/ledger.repository.js';
+import * as errors from '../src/shared/errors.js';
+import * as format from '../src/shared/format.js';
+import * as schedule from '../src/modules/schedule/schedule.service.js';
+import { requireAdmin } from '../src/middleware/auth.js';
+import authRoutes from '../src/modules/auth/auth.routes.js';
 import { CUSTOMER, OWNER, client, seed } from './app.js';
 
 beforeEach(() => seed());
 
-describe('db/store', () => {
+describe('db, shared and balance', () => {
   it('explains database errors', () => {
-    expect(store.dbErrorMessage({ code: 'ECONNREFUSED' })).toContain('not reachable');
-    expect(store.dbErrorMessage({ code: '28P01' })).toContain('login failed');
-    expect(store.dbErrorMessage({ code: '3D000' })).toContain('not found');
-    expect(store.dbErrorMessage(new Error('boom'))).toBe('boom');
-    expect(store.dbErrorMessage({})).toBe('Database error');
+    expect(errors.dbErrorMessage({ code: 'ECONNREFUSED' })).toContain('not reachable');
+    expect(errors.dbErrorMessage({ code: '28P01' })).toContain('login failed');
+    expect(errors.dbErrorMessage({ code: '3D000' })).toContain('not found');
+    expect(errors.dbErrorMessage(new Error('boom'))).toBe('boom');
+    expect(errors.dbErrorMessage({})).toBe('Database error');
   });
 
   it('formats and masks phone numbers', () => {
-    expect(store.formatPhone('9000012345')).toBe('+91 9000012345');
-    expect(store.maskPhone('9000012345')).toBe('+91 90000-XXXXX');
-    expect(store.maskPhone('12')).toBe('12');
-    expect(store.formatPhone('')).toBe('—');
+    expect(format.formatPhone('9000012345')).toBe('+91 9000012345');
+    expect(format.maskPhone('9000012345')).toBe('+91 90000-XXXXX');
+    expect(format.maskPhone('12')).toBe('12');
+    expect(format.formatPhone('')).toBe('—');
   });
 
   it('compares days and strips passwords', () => {
-    expect(store.isSameDay(new Date())).toBe(true);
-    expect(store.isSameDay('2000-01-01')).toBe(false);
-    expect(store.safeUser({ id: 1, password: 'h' })).toEqual({ id: 1 });
-    expect(store.safeUser(null)).toBeNull();
+    expect(format.isSameDay(new Date())).toBe(true);
+    expect(format.isSameDay('2000-01-01')).toBe(false);
+    expect(format.safeUser({ id: 1, password: 'h' })).toEqual({ id: 1 });
+    expect(format.safeUser(null)).toBeNull();
   });
 
   it('works out the balance due', async () => {
     seed([/users_balance_details/, [{ total: 100.5 }]], [/user_paid_details/, [{ total: 40.25 }]]);
-    await expect(store.getUserBalance('u1')).resolves.toEqual({ totalCredit: 100.5, totalPaid: 40.25, balanceDue: 60.25 });
+    await expect(ledger.getUserBalance('u1')).resolves.toEqual({ totalCredit: 100.5, totalPaid: 40.25, balanceDue: 60.25 });
   });
 
   it('commits a transaction, and rolls back on error', async () => {
-    await store.withTransaction((tx) => tx.query('SELECT 1'));
+    await pool.withTransaction((tx) => tx.query('SELECT 1'));
     expect(db.calls.map((c) => c.text)).toEqual(['BEGIN', 'SELECT 1', 'COMMIT']);
     seed();
-    await expect(store.withTransaction(async () => { throw new Error('no'); })).rejects.toThrow('no');
+    await expect(pool.withTransaction(async () => { throw new Error('no'); })).rejects.toThrow('no');
     expect(db.calls.map((c) => c.text)).toEqual(['BEGIN', 'ROLLBACK']);
   });
 
   it('checks the connection', async () => {
     seed([/SELECT NOW/, [{ now: 'today' }]]);
-    await expect(store.testConnection()).resolves.toBe('today');
+    await expect(pool.testConnection()).resolves.toBe('today');
   });
 });
 
-describe('services/schedule', () => {
+describe('modules/schedule service', () => {
   const slot = { id: 's1', label: '9-11', start: '09:00', end: '11:00' };
   const settings = { advance_booking_hours: 24, same_day_delivery: false };
   const now = new Date('2026-12-01T10:00:00+05:30');
@@ -92,7 +95,7 @@ describe('services/schedule', () => {
   });
 });
 
-describe('config/passport', () => {
+describe('middleware/auth', () => {
   it('requireAdmin lets only admins through', () => {
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
     const next = vi.fn();
@@ -133,7 +136,7 @@ describe('routes/auth', () => {
     const api = client(authRoutes);
     expect((await api.post('/api/register').send({ phone: '9000000000' })).status).toBe(400);
     expect((await api.post('/api/register').send({ name: 'A', phone: '123' })).status).toBe(400);
-    seed([/SELECT id FROM users/, [{ id: 'u1' }]]);
+    seed([/regexp_replace/, [{ id: 'u1' }]]);
     expect((await api.post('/api/register').send({ name: 'A', phone: '9000000000' })).status).toBe(409);
   });
 

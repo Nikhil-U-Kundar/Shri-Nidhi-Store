@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import passport from 'passport';
 import request from 'supertest';
 import { configurePassport } from '../src/config/passport.js';
+import { errorHandler } from '../src/middleware/errorHandler.js';
 import { db } from './fakeDb.js';
 
 export const OWNER = { id: 'o1', email: 'owner@test', name: 'Owner', role: 'admin', password: 'x' };
@@ -14,14 +15,14 @@ export const authRule = [
   ([id]) => [OWNER, CUSTOMER].filter((u) => u.id === id),
 ];
 
-/** Mount one router the way src/index.js does. */
+/** Mount one router the way src/app.js does. */
 export function appFor(router) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
   configurePassport();
   app.use(passport.initialize());
   app.use('/api', router);
-  app.use((err, _req, res, _next) => res.status(500).json({ message: err.message }));
+  app.use(errorHandler);
   return app;
 }
 
@@ -38,6 +39,8 @@ export function client(router, user) {
 
 /** Reset the fake database, always keeping the sign-in lookup. */
 export const seed = (...rules) => db.reset([...rules, authRule]);
+
+export const quiet = () => {};
 
 export const broken = (message = 'db exploded') => () => {
   throw new Error(message);

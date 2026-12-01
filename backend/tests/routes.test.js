@@ -2,15 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('pg', async () => ({ default: await import('./fakeDb.js') }));
 
-import billRoutes from '../src/routes/bills.js';
-import catalogRoutes from '../src/routes/catalog.js';
-import checkoutRoutes from '../src/routes/checkout.js';
-import ledgerRoutes from '../src/routes/ledger.js';
-import orderRoutes from '../src/routes/orders.js';
-import qrRoutes from '../src/routes/paymentQr.js';
-import imageRoutes from '../src/routes/productImages.js';
-import profileRoutes from '../src/routes/profile.js';
-import scheduleRoutes from '../src/routes/schedule.js';
+import billRoutes from '../src/modules/bills/bills.routes.js';
+import catalogRoutes from '../src/modules/catalog/catalog.routes.js';
+import checkoutRoutes from '../src/modules/checkout/checkout.routes.js';
+import ledgerRoutes from '../src/modules/ledger/ledger.routes.js';
+import orderRoutes from '../src/modules/orders/orders.routes.js';
+import mediaRoutes from '../src/modules/media/media.routes.js';
+import profileRoutes from '../src/modules/profile/profile.routes.js';
+import scheduleRoutes from '../src/modules/schedule/schedule.routes.js';
 import { CUSTOMER, OWNER, broken, client, seed } from './app.js';
 import { db } from './fakeDb.js';
 
@@ -36,8 +35,8 @@ describe('access control', () => {
     [orderRoutes, 'patch', '/api/orders/x/status'],
     [billRoutes, 'get', '/api/bills'],
     [checkoutRoutes, 'get', '/api/admin/checkouts'],
-    [qrRoutes, 'post', '/api/admin/store/payment-qr'],
-    [imageRoutes, 'post', '/api/admin/products/p1/image'],
+    [mediaRoutes, 'post', '/api/admin/store/payment-qr'],
+    [mediaRoutes, 'post', '/api/admin/products/p1/image'],
     [profileRoutes, 'get', '/api/admin/customers/lookup'],
   ];
 
@@ -50,7 +49,7 @@ describe('access control', () => {
   );
 });
 
-describe('routes/catalog', () => {
+describe('modules/catalog', () => {
   it('lists categories and filtered products', async () => {
     seed([/FROM categories c/, [{ id: 'c1', name: 'Atta', slug: 'atta', sort_order: 1, product_count: 2 }]]);
     expect((await client(catalogRoutes).get('/api/categories')).body.categories[0].productCount).toBe(2);
@@ -96,22 +95,17 @@ describe('routes/catalog', () => {
     expect((await api.get('/api/admin/products/p1/stock-logs')).body.logs[0].changeAmount).toBe(-2);
   });
 
-  it('handles the older khata checkout', async () => {
-    expect((await client(catalogRoutes, OWNER).post('/api/checkout/khata').send({})).status).toBe(403);
-    const api = client(catalogRoutes, CUSTOMER);
-    expect((await api.post('/api/checkout/khata').send({ items: [] })).status).toBe(400);
-    seed([/FROM products p/, [productRow]], [/INSERT INTO users_balance_details/, [{ id: 'k1' }]]);
-    const res = await api.post('/api/checkout/khata').send({ items: [{ productId: 'p1', quantity: 2 }] });
-    expect(res.body).toMatchObject({ ok: true, amount: 500 });
-  });
-
   it('answers 500 when the database fails', async () => {
     seed([/./, broken()]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     expect((await client(catalogRoutes).get('/api/products')).status).toBe(500);
+    seed([/./, () => { throw Object.assign(new Error('x'), { code: 'ECONNREFUSED' }); }]);
+    const down = await client(catalogRoutes).get('/api/products');
+    expect([down.status, down.body.message]).toEqual([503, expect.stringContaining('not reachable')]);
   });
 });
 
-describe('routes/orders', () => {
+describe('modules/orders', () => {
   const orderRow = {
     id: 'db1', order_number: 'ORD-1', user_id: 'u1', created_at: new Date().toISOString(),
     subtotal: '500', delivery_fee: '0', total: '500', status: 'Order Placed',
@@ -166,6 +160,22 @@ describe('routes/orders', () => {
     expect(db.find(/INSERT INTO users_balance_details/)).toBeTruthy();
   });
 
+  it('handles the older khata checkout in one transaction', async () => {
+    expect((await client(orderRoutes, OWNER).post('/api/checkout/khata').send({})).status).toBe(403);
+    const api = client(orderRoutes, CUSTOMER);
+    expect((await api.post('/api/checkout/khata').send({ items: [] })).status).toBe(400);
+    seed([/FOR UPDATE/, [productRow]], [/INSERT INTO users_balance_details/, [{ id: 'k1' }]]);
+    const res = await api.post('/api/checkout/khata').send({ items: [{ productId: 'p1', quantity: 2 }] });
+    expect(res.body).toMatchObject({ ok: true, amount: 500, creditId: 'k1' });
+    expect(db.find(/COMMIT/)).toBeTruthy();
+
+    seed([/FOR UPDATE/, [productRow]], [/INSERT INTO users_balance_details/, [{ id: 'k1' }]], [/INSERT INTO stock_logs/, broken()]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await api.post('/api/checkout/khata').send({ items: [{ productId: 'p1', quantity: 2 }] })).status).toBe(500);
+    expect(db.find(/ROLLBACK/)).toBeTruthy();
+    expect(db.find(/COMMIT/)).toBeUndefined();
+  });
+
   it('lets the owner change a status', async () => {
     const api = client(orderRoutes, OWNER);
     expect((await api.patch('/api/orders/ORD-1/status').send({ status: 'Lost' })).status).toBe(400);
@@ -175,7 +185,7 @@ describe('routes/orders', () => {
   });
 });
 
-describe('routes/checkout', () => {
+describe('modules/checkout', () => {
   const sessionId = '11111111-2222-4333-8444-555555555555';
 
   it('validates each step', async () => {
@@ -213,7 +223,7 @@ describe('routes/checkout', () => {
   });
 });
 
-describe('routes/ledger', () => {
+describe('modules/ledger', () => {
   const totals = [
     [/SUM\(amount\).*[\s\S]*users_balance_details/, [{ total: 100 }]],
     [/SUM\(amount\).*[\s\S]*user_paid_details/, [{ total: 30 }]],
@@ -239,7 +249,7 @@ describe('routes/ledger', () => {
     expect((await api.post('/api/admin/customers').send({ name: 'A' })).status).toBe(400);
     seed([/INSERT INTO users/, [{ id: 'n' }]]);
     expect((await api.post('/api/admin/customers').send({ name: 'A', email: 'a@x' })).status).toBe(201);
-    seed([/SELECT id FROM users/, [{ id: 'n' }]]);
+    seed([/LOWER\(email\)/, [{ id: 'n' }]]);
     expect((await api.post('/api/admin/customers').send({ name: 'A', email: 'a@x' })).status).toBe(409);
   });
 
@@ -289,7 +299,7 @@ describe('routes/ledger', () => {
   });
 });
 
-describe('routes/bills', () => {
+describe('modules/bills', () => {
   const billRow = { id: 'b1', bill_number: 'SN-1', created_at: new Date().toISOString(), total: '90' };
   const items = [{ name: 'Sugar', qty: 2, price: 45 }];
   const inserting = (...extra) => seed(...extra, [/INSERT INTO bills/, [billRow]]);
@@ -327,13 +337,16 @@ describe('routes/bills', () => {
     const send = (body) => client(billRoutes, OWNER).post('/api/bills').send({ items, paymentMethod: 'Kirana Khata', ...body });
     inserting();
     expect((await send({ customerPhone: '123' })).status).toBe(400);
-    inserting([/SELECT id FROM users/, [{ id: 'u1' }]]);
+    // The refused bill leaves nothing behind.
+    expect(db.find(/ROLLBACK/)).toBeTruthy();
+    expect(db.find(/COMMIT/)).toBeUndefined();
+    inserting([/regexp_replace/, [{ id: 'u1' }]]);
     expect((await send({ customerPhone: '+91 9000000000' })).status).toBe(201);
     expect(db.find(/INSERT INTO users_balance_details/).params[0]).toBe('u1');
   });
 });
 
-describe('routes/profile', () => {
+describe('modules/profile', () => {
   const addressRow = { id: 'a1', title: 'Home', text: 't', is_default: true };
 
   it('returns the profile with ledger and available credit', async () => {
@@ -372,7 +385,7 @@ describe('routes/profile', () => {
   });
 });
 
-describe('routes/schedule', () => {
+describe('modules/schedule', () => {
   it('publishes the booking rules and slots', async () => {
     seed(...slots);
     const res = await client(scheduleRoutes).get('/api/schedule');
@@ -384,15 +397,15 @@ describe('routes/schedule', () => {
 });
 
 describe.each([
-  ['routes/paymentQr', qrRoutes, '/api/admin/store/payment-qr', '/api/store/payment-qr', /FROM store_images/],
-  ['routes/productImages', imageRoutes, '/api/admin/products/p1/image', '/api/product-images/i1', /FROM product_images/],
+  ['routes/paymentQr', mediaRoutes, '/api/admin/store/payment-qr', '/api/store/payment-qr', /FROM store_images/],
+  ['routes/productImages', mediaRoutes, '/api/admin/products/p1/image', '/api/product-images/i1', /FROM product_images/],
 ])('%s', (_name, router, uploadUrl, readUrl, table) => {
   const upload = (type, data) => client(router, OWNER).post(uploadUrl).set('Content-Type', type).send(data);
 
   it('accepts only non-empty images', async () => {
     expect((await upload('text/plain', 'x')).status).toBe(415);
     expect((await upload('image/png', Buffer.alloc(0))).status).toBeGreaterThanOrEqual(400);
-    seed([/SELECT id FROM products/, [{ id: 'p1' }]], [/RETURNING id/, [{ id: 'i1' }]]);
+    seed([/SELECT \* FROM products/, [{ id: 'p1' }]], [/RETURNING id/, [{ id: 'i1' }]]);
     expect((await upload('image/png', Buffer.from('png'))).status).toBe(201);
   });
 

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
-import { pool, query } from './store.js';
+import { pool, query } from './pool.js';
 
 async function ensureOwner() {
   const email = process.env.DEFAULT_ADMIN_EMAIL || 'owner@shreenidhi.store';

@@ -1,4 +1,4 @@
-import { query } from '../db/store.js';
+import * as schedule from './schedule.repository.js';
 
 /**
  * Pre-order scheduling. Store-local time is India Standard Time (UTC+05:30,
@@ -16,19 +16,14 @@ const DEFAULTS = {
   free_delivery_threshold: 499,
 };
 
-export async function getScheduleSettings(run = query) {
-  const result = await run(`SELECT key, value FROM store_settings`);
-  const stored = Object.fromEntries(result.rows.map((r) => [r.key, r.value]));
-  return { ...DEFAULTS, ...stored };
+export async function getScheduleSettings(run) {
+  const rows = await schedule.settingRows(run);
+  return { ...DEFAULTS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
 }
 
-export async function getActiveSlots(run = query) {
-  const result = await run(
-    `SELECT id, label, to_char(start_time, 'HH24:MI') AS start_hm,
-            to_char(end_time, 'HH24:MI') AS end_hm
-     FROM delivery_slots WHERE is_active ORDER BY sort_order, start_time`
-  );
-  return result.rows.map((r) => ({ id: r.id, label: r.label, start: r.start_hm, end: r.end_hm }));
+export async function getActiveSlots(run) {
+  const rows = await schedule.activeSlotRows(run);
+  return rows.map((r) => ({ id: r.id, label: r.label, start: r.start_hm, end: r.end_hm }));
 }
 
 /** Calendar date (YYYY-MM-DD) of an instant, as seen in the store's timezone. */
@@ -41,9 +36,7 @@ export function storeDate(instant = new Date()) {
   }).format(instant);
 }
 
-function slotStartInstant(date, startHm) {
-  return new Date(`${date}T${startHm}:00${IST_OFFSET}`);
-}
+const slotStartInstant = (date, startHm) => new Date(`${date}T${startHm}:00${IST_OFFSET}`);
 
 function isValidDateString(value) {
   if (!DATE_PATTERN.test(String(value || ''))) return false;
@@ -76,7 +69,7 @@ export function earliestBookableDate(slots, settings, now = new Date()) {
  * Validate a requested delivery date and slot. Returns { ok: true, date, slot }
  * or { ok: false, message }. Never trusts client-side availability.
  */
-export async function resolveSchedule({ deliveryDate, slotId }, run = query, now = new Date()) {
+export async function resolveSchedule({ deliveryDate, slotId }, run, now = new Date()) {
   if (!isValidDateString(deliveryDate)) {
     return { ok: false, message: 'Choose a valid delivery date (YYYY-MM-DD)' };
   }
@@ -93,4 +86,23 @@ export async function resolveSchedule({ deliveryDate, slotId }, run = query, now
     };
   }
   return { ok: true, date: deliveryDate, slot, settings };
+}
+
+/** Booking rules and slot catalogue shown on the checkout page. */
+export async function publicSchedule(now = new Date()) {
+  const [settings, slots] = await Promise.all([getScheduleSettings(), getActiveSlots()]);
+  return {
+    advanceHours: Number(settings.advance_booking_hours),
+    sameDayDelivery: settings.same_day_delivery === true,
+    deliveryFee: Number(settings.delivery_fee),
+    freeDeliveryThreshold: Number(settings.free_delivery_threshold),
+    today: storeDate(now),
+    earliestDate: earliestBookableDate(slots, settings, now),
+    slots,
+  };
+}
+
+export async function slotsFor(date) {
+  const [settings, slots] = await Promise.all([getScheduleSettings(), getActiveSlots()]);
+  return bookableSlotsFor(date, slots, settings, new Date());
 }
