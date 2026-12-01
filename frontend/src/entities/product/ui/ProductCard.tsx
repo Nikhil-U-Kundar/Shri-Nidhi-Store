@@ -33,7 +33,7 @@ export function ProductCard({ product, onOpen, action }: ProductCardProps) {
       <button
         type="button"
         onClick={onOpen}
-        className="absolute right-2 top-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/90 text-stone-600 shadow-md backdrop-blur transition hover:scale-110 hover:text-emerald-700 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+        className="absolute right-2 top-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/90 text-stone-600 shadow-md backdrop-blur transition hover:scale-110 hover:text-emerald-700 max-sm:hidden md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
         title="Quick view product"
         aria-label={`Quick view ${product.name}`}
       >
@@ -43,7 +43,7 @@ export function ProductCard({ product, onOpen, action }: ProductCardProps) {
       <button
         type="button"
         onClick={onOpen}
-        className="relative flex aspect-square min-w-0 cursor-pointer items-center justify-center overflow-hidden bg-stone-50/70 p-2 sm:p-4"
+        className="relative flex aspect-4/3 min-w-0 cursor-pointer items-center justify-center overflow-hidden bg-white p-2 sm:aspect-square sm:p-4"
       >
         {imageFailed ? (
           <span className="flex h-full w-full flex-col items-center justify-center rounded-xl bg-stone-100 p-3 text-center text-stone-400">
@@ -58,12 +58,12 @@ export function ProductCard({ product, onOpen, action }: ProductCardProps) {
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
-            className="max-h-24 w-full max-w-full object-contain transition duration-300 group-hover:scale-105 sm:max-h-32 md:max-h-36"
+            className="h-full max-h-full w-full max-w-full object-contain transition duration-300 group-hover:scale-105 sm:max-h-32 md:max-h-36"
           />
         )}
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between space-y-2 p-2.5 sm:space-y-3 sm:p-3.5">
+      <div className="flex min-w-0 flex-1 flex-col justify-between space-y-1.5 p-2.5 sm:space-y-3 sm:p-3.5">
         <div className="min-w-0">
           <div className="flex min-w-0 items-center justify-between gap-1 text-[11px] font-medium text-stone-500">
             <span className="min-w-0 truncate uppercase tracking-wider">{product.brand}</span>
@@ -75,7 +75,7 @@ export function ProductCard({ product, onOpen, action }: ProductCardProps) {
 
           <h3
             onClick={onOpen}
-            className="mt-1 line-clamp-2 cursor-pointer text-xs leading-tight font-bold text-stone-900 transition hover:text-emerald-700 sm:text-sm"
+            className="mt-1 line-clamp-2 min-h-[2.5em] cursor-pointer text-[13px] leading-tight font-bold text-stone-900 transition hover:text-emerald-700 sm:text-sm"
           >
             {product.name}
           </h3>
@@ -83,8 +83,8 @@ export function ProductCard({ product, onOpen, action }: ProductCardProps) {
         </div>
 
         <div className="border-t border-stone-100 pt-2">
-          <div className="mb-2.5 flex items-baseline gap-1.5">
-            <span className="text-sm font-black text-stone-900 tabular-nums sm:text-base">₹{product.discountPrice}</span>
+          <div className="mb-2 flex items-baseline gap-1.5">
+            <span className="text-base font-black text-stone-900 tabular-nums">₹{product.discountPrice}</span>
             {hasDiscount && (
               <span className="text-xs text-stone-400 line-through tabular-nums">₹{product.price}</span>
             )}

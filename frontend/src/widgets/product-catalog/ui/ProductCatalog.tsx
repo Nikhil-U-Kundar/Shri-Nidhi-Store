@@ -12,13 +12,13 @@ export function ProductCatalog() {
     selectedCategory === ALL_PRODUCTS ? "Today's Mandi Fresh Stock & Daily Essentials" : selectedCategory;
 
   return (
-    <section id={CATALOG_SECTION_ID} aria-labelledby="catalog-heading" className="mx-auto w-full min-w-0 max-w-7xl px-3 py-4 sm:px-6 lg:px-8">
-      <div className="flex min-w-0 flex-col gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+    <section id={CATALOG_SECTION_ID} aria-labelledby="catalog-heading" className="mx-auto w-full min-w-0 max-w-7xl scroll-mt-36 px-3 py-1 sm:px-6 sm:py-4 md:scroll-mt-28 lg:px-8">
+      <div className="flex min-w-0 flex-col gap-2 sm:gap-3 sm:border-b sm:border-stone-200 sm:pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h2 id="catalog-heading" className="text-lg font-black tracking-tight break-words text-stone-900 sm:text-2xl">
+          <h2 id="catalog-heading" className="text-base font-black tracking-tight break-words text-stone-900 sm:text-2xl">
             {heading}
           </h2>
-          <p className="text-xs text-stone-500">Showing {visible.length} verified products available at Sector 14 shelf</p>
+          <p className="hidden text-xs text-stone-500 sm:block">Showing {visible.length} verified products available at Sector 14 shelf</p>
         </div>
 
         <div className="flex w-full min-w-0 items-center gap-2 text-xs sm:w-auto">
@@ -52,7 +52,7 @@ export function ProductCatalog() {
           </button>
         </div>
       ) : (
-        <div className="mt-6">
+        <div className="mt-3 sm:mt-6">
           <ProductGrid products={visible} />
         </div>
       )}

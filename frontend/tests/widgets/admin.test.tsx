@@ -189,3 +189,45 @@ describe('billing', () => {
     expect(await screen.findByText('Not enough stock')).toBeTruthy();
   });
 });
+
+describe('PaymentsTab', () => {
+  const flagged = {
+    gatewayOrderId: 'order_1', gatewayPaymentId: 'pay_1', amount: 500, reason: 'Not enough stock',
+    status: 'unfulfilled', customerName: 'Asha', customerPhone: '9000000000', at: '2026-11-26T10:00:00Z',
+  };
+  const open = (extra: object = {}) =>
+    renderApp(<AdminConsole billing={null} />, {
+      ...owner({ 'GET /admin/payments/attention': { payments: [flagged] }, ...extra }),
+      path: '/admin/payments',
+    });
+
+  it('lists what needs refunding and badges the menu', async () => {
+    open();
+    expect(await screen.findByText('Not enough stock')).toBeTruthy();
+    const nav = screen.getByRole('navigation', { name: 'Admin sections desktop' });
+    expect(within(nav).getByRole('button', { name: /Payments & Refunds\s*1/ })).toBeTruthy();
+  });
+
+  it('refunds only after the owner confirms', async () => {
+    window.confirm = vi.fn(() => false);
+    const { user, calls } = open({ 'POST /admin/payments/order_1/refund': { status: 'processed' } });
+    const button = await screen.findByRole('button', { name: 'Refund ₹500' });
+    await user.click(button);
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    window.confirm = vi.fn(() => true);
+    await user.click(button);
+    expect(await screen.findByText('Refund of ₹500 sent')).toBeTruthy();
+  });
+
+  it('shows why a refund failed', async () => {
+    window.confirm = vi.fn(() => true);
+    const { user } = open({ 'POST /admin/payments/order_1/refund': fail(502, 'Razorpay could not refund this payment') });
+    await user.click(await screen.findByRole('button', { name: 'Refund ₹500' }));
+    expect(await screen.findByText('Razorpay could not refund this payment')).toBeTruthy();
+  });
+
+  it('says when there is nothing to do', async () => {
+    renderApp(<AdminConsole billing={null} />, { ...owner(), path: '/admin/payments' });
+    expect(await screen.findByText('No payments need attention.')).toBeTruthy();
+  });
+});

@@ -98,7 +98,7 @@ export function KhataSection() {
             </p>
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-stone-200">
-              <table className="w-full min-w-[480px] text-left text-xs">
+              <table className="stack-table w-full min-w-[480px] text-left text-xs">
                 <thead className="bg-stone-50 text-[10px] tracking-wider text-stone-500 uppercase">
                   <tr>
                     <th scope="col" className="p-3">Date</th>
@@ -118,10 +118,10 @@ export function KhataSection() {
                           {entry.title && <p className="text-[11px] text-stone-500">{entry.title}</p>}
                           {isPayment && <p className="text-[11px] font-semibold text-emerald-700">Payment received</p>}
                         </td>
-                        <td className={`p-3 text-right font-black whitespace-nowrap tabular-nums ${isPayment ? 'text-emerald-700' : 'text-stone-900'}`}>
+                        <td data-label="Amount" className={`p-3 text-right font-black whitespace-nowrap tabular-nums ${isPayment ? 'text-emerald-700' : 'text-stone-900'}`}>
                           {isPayment ? '−' : '+'} {formatINR(entry.amount)}
                         </td>
-                        <td className="p-3 text-right font-bold whitespace-nowrap text-stone-700 tabular-nums">
+                        <td data-label="Balance" className="p-3 text-right font-bold whitespace-nowrap text-stone-700 tabular-nums">
                           {formatINR(entry.balanceAfter)}
                         </td>
                       </tr>

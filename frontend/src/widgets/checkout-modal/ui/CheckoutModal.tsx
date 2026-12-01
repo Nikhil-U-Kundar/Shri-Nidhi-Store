@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Plus, ShieldCheck, X } from 'lucide-react';
 import { useCart } from '@/entities/cart';
 import { useAuth } from '@/entities/user';
@@ -6,10 +6,10 @@ import { NewAddressForm } from '@/features/address-book';
 import { SchedulePicker } from '@/features/schedule-picker';
 import { useNavigation } from '@/shared/lib/navigation';
 import { Modal } from '@/shared/ui/Modal';
+import { useOnlinePayment } from '../model/useOnlinePayment';
 import { usePlaceOrder } from '../model/usePlaceOrder';
 import { checkoutApi, newCheckoutSessionId, type CheckoutDetails, type CheckoutStep } from '@/entities/checkout';
 import { useToast } from '@/shared/ui/toast';
-import { PaymentGatewayModal, type GatewayRequest } from './PaymentGatewayModal';
 
 const STEPS = ['Contact', 'Address', 'Delivery', 'Payment'] as const;
 
@@ -32,7 +32,8 @@ const KHATA_METHOD = 'Kirana Khata (Store Credit)';
 const COD_METHOD = 'Cash on Delivery';
 const FALLBACK_ADDRESS = 'Sector 14 Main Market, Gurugram';
 
-const INPUT_CLASS = 'w-full rounded-xl border border-stone-200 p-2.5 focus:border-emerald-600 focus:outline-none';
+// Pinned to the bottom of the sheet, so the next step is reachable without scrolling.
+const ACTION_BAR = 'sticky bottom-0 -mx-5 -mb-5 flex gap-2 border-t border-stone-100 bg-white px-5 py-3 sm:-mx-6 sm:-mb-6 sm:px-6';
 const PRIMARY_BUTTON = 'flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 py-3 text-xs font-bold text-white shadow-md transition hover:bg-emerald-800 sm:text-sm';
 const BACK_BUTTON = 'flex cursor-pointer items-center gap-1 rounded-xl bg-stone-100 px-4 py-3 text-xs font-bold text-stone-700 hover:bg-stone-200';
 
@@ -52,8 +53,6 @@ export function CheckoutModal() {
   };
 
   const [step, setStep] = useState(1);
-  const [customerName, setCustomerName] = useState(user.name);
-  const [customerPhone, setCustomerPhone] = useState(user.phone);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [showNewAddress, setShowNewAddress] = useState(false);
   const [deliveryMode, setDeliveryMode] = useState<string>(DELIVERY_MODES[0].mode);
@@ -61,14 +60,35 @@ export function CheckoutModal() {
   const [scheduleSlotId, setScheduleSlotId] = useState('');
   const scheduleReady = Boolean(scheduleDate && scheduleSlotId);
   const [paymentMethod, setPaymentMethod] = useState<string>(UPI_METHOD);
-  const [gateway, setGateway] = useState<GatewayRequest | null>(null);
+  const [isPaying, setPaying] = useState(false);
+  const online = useOnlinePayment(isCheckoutOpen);
+  const isOnline = (method: string) => method === UPI_METHOD || method === CARD_METHOD;
 
-  if (!isCheckoutOpen && !gateway) return null;
+  // Without a configured gateway the online options cannot be chosen, so move to cash.
+  useEffect(() => {
+    if (online.isAvailable === false && isOnline(paymentMethod)) setPaymentMethod(COD_METHOD);
+  }, [online.isAvailable, paymentMethod]);
+
+  if (!isCheckoutOpen) return null;
 
   const close = () => setCheckoutOpen(false);
   const khataInsufficient = paymentMethod === KHATA_METHOD && user.khataBalance < totals.finalTotal;
   const chosenAddress =
     user.addresses.find((a) => a.id === selectedAddressId) ?? user.addresses[0];
+
+  /** Our dialog closes while Razorpay's window is open, and returns if nothing was charged. */
+  const payOnline = async (request: Parameters<typeof online.pay>[0]) => {
+    setPaying(true);
+    setCheckoutOpen(false);
+    const outcome = await online.pay(request);
+    setPaying(false);
+    if (outcome.status === 'not-paid') {
+      setCheckoutOpen(true);
+      return;
+    }
+    if (outcome.status === 'ordered') recordStep('placed', { orderNumber: outcome.order.id });
+    setCustomerTab('tracking');
+  };
 
   const submit = () => {
     const request = {
@@ -77,8 +97,8 @@ export function CheckoutModal() {
       deliveryDate: scheduleDate,
       deliveryTimeSlot: scheduleSlotId,
       paymentMethod,
-      customerName: customerName || user.name,
-      customerPhone: customerPhone || user.phone,
+      customerName: user.name,
+      customerPhone: user.phone,
     };
 
     recordStep('payment', {
@@ -93,9 +113,8 @@ export function CheckoutModal() {
       orderTotal: totals.finalTotal,
     });
 
-    if (paymentMethod === UPI_METHOD || paymentMethod === CARD_METHOD) {
-      setCheckoutOpen(false);
-      setGateway({ ...request, amount: totals.finalTotal });
+    if (isOnline(paymentMethod)) {
+      void payOnline(request);
       return;
     }
 
@@ -181,6 +200,7 @@ export function CheckoutModal() {
                 </div>
 
                 {isLoggedIn ? (
+                  <>
                   <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-200 text-sm font-bold text-emerald-900">
                       {initials(user.name)}
@@ -194,41 +214,26 @@ export function CheckoutModal() {
                       </p>
                     </div>
                   </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <p className="font-bold">Guest Checkout Mode</p>
-                        <p className="mt-0.5 text-[11px] text-amber-800">
-                          You can continue as a guest, or sign in to use Khata credit and saved addresses.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setLoginOpen(true)}
-                        className="cursor-pointer self-start whitespace-nowrap rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
-                      >
-                        Sign In
+                    <div className={ACTION_BAR}>
+                      <button type="button" onClick={() => { recordStep('contact', { contactName: user.name, contactPhone: user.phone }); setStep(2); }} className={PRIMARY_BUTTON}>
+                        <span>Continue to Address Selection</span>
+                        <ArrowRight className="h-4 w-4" />
                       </button>
                     </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label htmlFor="checkout-name" className="mb-1 block font-semibold text-stone-700">Your Full Name *</label>
-                        <input id="checkout-name" type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="e.g. Ramesh Verma" className={INPUT_CLASS} />
-                      </div>
-                      <div>
-                        <label htmlFor="checkout-phone" className="mb-1 block font-semibold text-stone-700">Mobile Number (For Delivery SMS) *</label>
-                        <input id="checkout-phone" type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+91 98765 43210" className={INPUT_CLASS} />
-                      </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                      Sign in or create an account with your phone number to place this order. Your basket is saved.
+                    </p>
+                    <div className={ACTION_BAR}>
+                      <button type="button" onClick={() => setLoginOpen(true)} className={PRIMARY_BUTTON}>
+                        <span>Sign in to continue</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
                     </div>
-                  </div>
+                  </>
                 )}
-
-                <button type="button" onClick={() => { recordStep('contact', { contactName: customerName, contactPhone: customerPhone }); setStep(2); }} className={`${PRIMARY_BUTTON} w-full`}>
-                  <span>Continue to Address Selection</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
               </section>
             )}
 
@@ -304,7 +309,7 @@ export function CheckoutModal() {
                 )}
 
                 {!showNewAddress && (
-                  <div className="flex gap-2 pt-2">
+                  <div className={ACTION_BAR}>
                     <button type="button" onClick={() => setStep(1)} className={BACK_BUTTON}>
                       <ArrowLeft className="h-3.5 w-3.5" />
                       <span>Back</span>
@@ -359,7 +364,7 @@ export function CheckoutModal() {
                   }}
                 />
 
-                <div className="flex gap-2 pt-2">
+                <div className={ACTION_BAR}>
                   <button type="button" onClick={() => setStep(2)} className={BACK_BUTTON}>
                     <ArrowLeft className="h-3.5 w-3.5" />
                     <span>Back</span>
@@ -410,6 +415,7 @@ export function CheckoutModal() {
                             type="radio"
                             name="payMethod"
                             checked={paymentMethod === opt.method}
+                            disabled={isOnline(opt.method) && !online.isAvailable}
                             onChange={() => setPaymentMethod(opt.method)}
                             className="mt-1 accent-emerald-600"
                           />
@@ -426,6 +432,12 @@ export function CheckoutModal() {
                   ))}
                 </div>
 
+                {online.isAvailable === false && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    Online payment is not available yet. Pay by cash on delivery or Khata.
+                  </p>
+                )}
+
                 {khataInsufficient && (
                   <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
                     <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
@@ -435,7 +447,7 @@ export function CheckoutModal() {
                   </div>
                 )}
 
-                <div className="flex gap-2 pt-2">
+                <div className={ACTION_BAR}>
                   <button type="button" onClick={() => setStep(3)} className={BACK_BUTTON}>
                     <ArrowLeft className="h-3.5 w-3.5" />
                     <span>Back</span>
@@ -443,7 +455,7 @@ export function CheckoutModal() {
                   <button
                     type="button"
                     onClick={submit}
-                    disabled={khataInsufficient || items.length === 0}
+                    disabled={khataInsufficient || items.length === 0 || isPaying || (isOnline(paymentMethod) && !online.isAvailable)}
                     className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3.5 text-xs font-black text-white shadow-lg shadow-emerald-700/25 transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-stone-300 sm:text-sm"
                   >
                     <span>Place Order &amp; Confirm (₹{totals.finalTotal})</span>
@@ -456,26 +468,6 @@ export function CheckoutModal() {
         </Modal>
       )}
 
-      {gateway && (
-        <PaymentGatewayModal
-          request={gateway}
-          onClose={() => setGateway(null)}
-          onPaid={async (request) => {
-            const order = await placeOrder(request);
-            recordStep('placed', { orderNumber: order.id });
-            setGateway(null);
-            setCustomerTab('tracking');
-          }}
-          onRetry={() => {
-            setGateway(null);
-            setCheckoutOpen(true);
-          }}
-          onReturnToCart={() => {
-            setGateway(null);
-            setCartOpen(true);
-          }}
-        />
-      )}
     </>
   );
 }

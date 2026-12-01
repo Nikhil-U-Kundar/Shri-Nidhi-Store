@@ -8,7 +8,6 @@ import { KhataSection } from '@/widgets/account-panel/ui/KhataSection';
 import { OrdersSection } from '@/widgets/account-panel/ui/OrdersSection';
 import { ProfileSection } from '@/widgets/account-panel/ui/ProfileSection';
 import { CheckoutModal } from '@/widgets/checkout-modal';
-import { PaymentGatewayModal } from '@/widgets/checkout-modal/ui/PaymentGatewayModal';
 import { OrderTracker } from '@/widgets/order-tracker';
 import { customerUser, fail, order, product, renderApp } from '../helpers';
 
@@ -95,32 +94,6 @@ describe('OrderTracker', () => {
   });
 });
 
-describe('PaymentGatewayModal', () => {
-  const request = { paymentMethod: 'UPI', amount: 290 } as never;
-  const view = (onPaid: () => Promise<void>) => {
-    const props = { onClose: vi.fn(), onRetry: vi.fn(), onReturnToCart: vi.fn() };
-    const rendered = renderApp(<PaymentGatewayModal request={request} onPaid={onPaid} {...props} />);
-    return { ...rendered, props };
-  };
-
-  it('passes the request on when payment succeeds', async () => {
-    const onPaid = vi.fn().mockResolvedValue(undefined);
-    const { user } = view(onPaid);
-    await user.click(screen.getByRole('button', { name: /Simulate Success/ }));
-    expect(onPaid).toHaveBeenCalledWith(request);
-  });
-
-  it('shows a decline with retry and return-to-cart', async () => {
-    const { user, props } = view(() => Promise.reject(new Error('no')));
-    await user.click(screen.getByRole('button', { name: /Simulate Success/ }));
-    expect(await screen.findByText('Payment Declined by Bank')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: /Return to Cart/ }));
-    await user.click(screen.getByRole('button', { name: /Retry/ }));
-    expect(props.onReturnToCart).toHaveBeenCalled();
-    expect(props.onRetry).toHaveBeenCalled();
-  });
-});
-
 describe('CheckoutModal and usePlaceOrder', () => {
   function Open() {
     const { setCheckoutOpen } = useNavigation();
@@ -159,5 +132,84 @@ describe('CheckoutModal and usePlaceOrder', () => {
     const placed = calls.find((c) => c.method === 'POST' && c.path === '/orders');
     expect(placed?.body).toMatchObject({ deliveryTimeSlot: 's1', items: [{ productId: 'p1', qty: 1 }] });
     expect(localStorage.getItem('sri_nidhi_cart')).toBe('[]');
+  });
+
+  const reachPayment = async (extra: object) => {
+    const view = renderApp(
+      <>
+        <Open />
+        <CheckoutModal />
+      </>,
+      { role: 'customer', routes: { ...routes, ...extra }, cart: [{ ...product(), qty: 1 }] }
+    );
+    const { user, calls } = view;
+    await waitFor(() => expect(calls.some((c) => c.path === '/profile/me')).toBe(true));
+    await user.click(screen.getByText('checkout'));
+    await user.click(screen.getByRole('button', { name: /Continue to Address Selection/ }));
+    await user.click(screen.getByRole('button', { name: /Continue to Delivery Speed/ }));
+    fireEvent.change(await screen.findByLabelText('Delivery date'), { target: { value: '2026-12-01' } });
+    await user.click(await screen.findByLabelText(slot.label));
+    await user.click(screen.getByRole('button', { name: /Continue to Payment/ }));
+    return view;
+  };
+
+  const enabled = {
+    'GET /payments/config': { enabled: true, keyId: 'rzp_test' },
+    'POST /payments/start': { keyId: 'rzp_test', orderId: 'order_1', amount: 29000, currency: 'INR' },
+    'POST /payments/verify': { order: order() },
+  };
+
+  /** Stand in for Razorpay's script: either pay or close the window. */
+  const fakeRazorpay = (action: 'pay' | 'close') => {
+    const opened: any[] = [];
+    window.Razorpay = class {
+      constructor(private options: any) {
+        opened.push(options);
+      }
+      open() {
+        if (action === 'close') this.options.modal.ondismiss();
+        else this.options.handler({ razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'sig' });
+      }
+    } as never;
+    return opened;
+  };
+
+  it('disables online payment until a gateway is configured', async () => {
+    await reachPayment({ 'GET /payments/config': { enabled: false, keyId: '' } });
+    expect(await screen.findByText(/Online payment is not available yet/)).toBeTruthy();
+    expect((screen.getByRole('radio', { name: /UPI Instant/ }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole('radio', { name: /Cash on Delivery/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('pays online, verifies on the server and never posts the order itself', async () => {
+    const opened = fakeRazorpay('pay');
+    const { user, calls } = await reachPayment(enabled);
+    await waitFor(() => expect((screen.getByRole('radio', { name: /UPI Instant/ }) as HTMLInputElement).disabled).toBe(false));
+    await user.click(screen.getByRole('button', { name: /Place Order/ }));
+    await waitFor(() => expect(window.location.pathname).toBe('/orders'));
+    expect(opened[0]).toMatchObject({ key: 'rzp_test', order_id: 'order_1', amount: 29000 });
+    expect(opened[0]).toMatchObject({ name: 'Sri Nidhi Store', theme: { color: '#0a5cd8' } });
+    expect(opened[0].image).toMatch(/\/images\/store-logo\.png$/);
+    expect(calls.find((c) => c.path === '/payments/verify')?.body.razorpay_payment_id).toBe('pay_1');
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/orders')).toBe(false);
+  });
+
+  it('returns to checkout with the cart intact when the shopper closes the window', async () => {
+    fakeRazorpay('close');
+    const { user, calls } = await reachPayment(enabled);
+    await waitFor(() => expect((screen.getByRole('button', { name: /Place Order/ }) as HTMLButtonElement).disabled).toBe(false));
+    await user.click(screen.getByRole('button', { name: /Place Order/ }));
+    expect(await screen.findByText('Payment cancelled')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Place Order/ })).toBeTruthy();
+    expect(localStorage.getItem('sri_nidhi_cart')).toContain('p1');
+    expect(calls.some((c) => c.path === '/payments/verify')).toBe(false);
+  });
+
+  it('tells a charged shopper not to pay again if confirmation fails', async () => {
+    fakeRazorpay('pay');
+    const { user } = await reachPayment({ ...enabled, 'POST /payments/verify': fail(500, 'Server error.') });
+    await waitFor(() => expect((screen.getByRole('button', { name: /Place Order/ }) as HTMLButtonElement).disabled).toBe(false));
+    await user.click(screen.getByRole('button', { name: /Place Order/ }));
+    expect(await screen.findByText(/Do not pay again.*pay_1/)).toBeTruthy();
   });
 });

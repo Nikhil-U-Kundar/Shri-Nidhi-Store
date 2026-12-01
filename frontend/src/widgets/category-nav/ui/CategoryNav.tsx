@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { ALL_PRODUCTS, buildCategoryList, useCatalog } from '@/entities/product';
 import { useNavigation } from '@/shared/lib/navigation';
 
-/** Desktop category strip. On phones the same categories live in the hamburger menu. */
+/** Desktop category strip. On phones the same categories are on the home page and in the menu. */
 export function CategoryNav() {
   const { products, selectedCategory, setSelectedCategory } = useCatalog();
   const { setCustomerTab } = useNavigation();

@@ -1,12 +1,10 @@
 import { useCallback } from 'react';
-import confetti from 'canvas-confetti';
 import { useCart } from '@/entities/cart';
-import { useCatalog } from '@/entities/product';
-import { orderApi, useOrders, type Order } from '@/entities/order';
+import { orderApi, type Order } from '@/entities/order';
 import { useAuth } from '@/entities/user';
-import { useNavigation } from '@/shared/lib/navigation';
 import { errorMessage } from '@/shared/lib/errors';
 import { useToast } from '@/shared/ui/toast';
+import { useCompleteOrder } from './useCompleteOrder';
 
 export interface OrderRequest {
   deliveryAddress: string;
@@ -22,23 +20,14 @@ export interface OrderRequest {
 
 const KHATA_METHODS = ['Kirana Khata (Store Credit)', 'Kirana Khata'];
 
-function celebrate(): void {
-  try {
-    confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
-  } catch {
-    /* animation is decorative */
-  }
-}
-
 /**
- * Place the basket as an order on the server. Orders are only confirmed once the server has saved
+ * Place a cash or khata order. Orders are only confirmed once the server has saved
  * them, so an order the store never receives can't look confirmed to the customer.
  */
 export function usePlaceOrder() {
-  const { items, totals, clearCart } = useCart();
-  const { refreshCatalog } = useCatalog();
-  const { setOrders, setActiveTrackingOrderId } = useOrders();
-  const { isLoggedIn, user, refreshProfile, setLoginOpen } = useAuth();
+  const { items, totals } = useCart();
+  const { isLoggedIn, user, setLoginOpen } = useAuth();
+  const completeOrder = useCompleteOrder();
   const { addToast } = useToast();
 
   return useCallback(
@@ -60,31 +49,12 @@ export function usePlaceOrder() {
           ...request,
           items: items.map((item) => ({ productId: item.id, qty: item.qty, unit: item.unit })),
         });
-        setOrders((prev) => [order, ...prev]);
-        clearCart();
-        setActiveTrackingOrderId(order.id);
-        await refreshCatalog();
-        await refreshProfile();
-        celebrate();
-        addToast(`Order #${order.id} confirmed!`, 'success');
-        return order;
+        return await completeOrder(order);
       } catch (err) {
         addToast(errorMessage(err, 'Could not place the order. Please try again.'), 'error');
         throw err;
       }
     },
-    [
-      isLoggedIn,
-      setLoginOpen,
-      user,
-      totals,
-      items,
-      clearCart,
-      setOrders,
-      setActiveTrackingOrderId,
-      refreshCatalog,
-      refreshProfile,
-      addToast,
-    ]
+    [isLoggedIn, setLoginOpen, user, totals, items, completeOrder, addToast]
   );
 }

@@ -12,6 +12,16 @@ export const STORE = {
   billAddress: 'Belapu, industrial Area',
 } as const;
 
+/** The store's look, for places that cannot use our stylesheet (the payment window). */
+export const BRAND = {
+  tagline: 'General Store · Best Mandi Prices',
+  /** The brand blue (emerald-700 in app/styles/index.css). */
+  color: '#0a5cd8',
+  /** Navy (stone-950) at 70%, the same dimming as our dialogs. */
+  backdrop: 'rgba(7, 18, 51, 0.7)',
+  logo: '/images/store-logo.png',
+} as const;
+
 export const DELIVERY = {
   freeThreshold: 499,
   fee: 40,

@@ -1,6 +1,6 @@
 export type CustomerTab = 'home' | 'deals' | 'account' | 'tracking';
 export type AccountSubTab = 'profile' | 'orders' | 'khata' | 'addresses';
-export type AdminTab = 'dashboard' | 'orders' | 'products' | 'khata' | 'inventory' | 'reports' | 'billing';
+export type AdminTab = 'dashboard' | 'orders' | 'products' | 'khata' | 'inventory' | 'reports' | 'billing' | 'payments';
 
 /** Every page of the app and its address. This is the one place URLs are defined. */
 export const CUSTOMER_PATHS: Record<CustomerTab, string> = {
@@ -25,6 +25,7 @@ export const ADMIN_PATHS: Record<AdminTab, string> = {
   inventory: '/admin/inventory',
   reports: '/admin/reports',
   billing: '/admin/billing',
+  payments: '/admin/payments',
 };
 
 export type Route =
