@@ -252,4 +252,64 @@ CREATE TABLE IF NOT EXISTS bill_items (
 );
 CREATE INDEX IF NOT EXISTS idx_bill_items_bill ON bill_items(bill_id);
 
+-- ---------------------------------------------------------------------------
+-- Checkout trail: every step a shopper takes, kept even if they never finish.
+-- One row per checkout session; each step updates the row and adds a step record.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS checkout_sessions (
+  id              uuid PRIMARY KEY,
+  created_at      timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  user_id         uuid REFERENCES users(id) ON DELETE SET NULL,
+  current_step    varchar NOT NULL,
+  status          varchar NOT NULL DEFAULT 'in_progress',
+  contact_name    varchar NOT NULL DEFAULT '',
+  contact_phone   varchar NOT NULL DEFAULT '',
+  delivery_address text NOT NULL DEFAULT '',
+  delivery_mode   varchar NOT NULL DEFAULT '',
+  delivery_date   date,
+  delivery_slot_id uuid,
+  payment_method  varchar NOT NULL DEFAULT '',
+  items_total     numeric NOT NULL DEFAULT 0,
+  order_id        uuid REFERENCES orders(id) ON DELETE SET NULL,
+  CONSTRAINT checkout_sessions_status_valid CHECK (status IN ('in_progress', 'placed'))
+);
+CREATE INDEX IF NOT EXISTS idx_checkout_sessions_updated ON checkout_sessions(updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS checkout_steps (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at  timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  session_id  uuid NOT NULL REFERENCES checkout_sessions(id) ON DELETE CASCADE,
+  step        varchar NOT NULL,
+  details     jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX IF NOT EXISTS idx_checkout_steps_session ON checkout_steps(session_id, created_at);
+
+-- Online payments: what the shopper is paying for, saved before they pay, so the
+-- order can be created even if the browser closes after the money is taken.
+-- Safe to run more than once.
+
+CREATE TABLE IF NOT EXISTS payment_intents (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at          timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at          timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  gateway_order_id    varchar NOT NULL UNIQUE,
+  gateway_payment_id  varchar,
+  user_id             uuid REFERENCES users(id) ON DELETE SET NULL,
+  amount_paise        integer NOT NULL,
+  request             jsonb NOT NULL,
+  status              varchar NOT NULL DEFAULT 'created',
+  order_id            uuid REFERENCES orders(id) ON DELETE SET NULL,
+  failure_reason      text NOT NULL DEFAULT '',
+  CONSTRAINT payment_intents_status_valid CHECK (status IN ('created', 'placed', 'unfulfilled', 'refunded'))
+);
+
+-- Refunds. Written as changes so a table made from the earlier definition is upgraded too.
+ALTER TABLE payment_intents ADD COLUMN IF NOT EXISTS refund_id varchar;
+ALTER TABLE payment_intents ADD COLUMN IF NOT EXISTS refunded_at timestamptz;
+ALTER TABLE payment_intents DROP CONSTRAINT IF EXISTS payment_intents_status_valid;
+ALTER TABLE payment_intents ADD CONSTRAINT payment_intents_status_valid
+  CHECK (status IN ('created', 'placed', 'unfulfilled', 'refunded'));
+
 COMMIT;
